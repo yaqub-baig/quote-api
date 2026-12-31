@@ -1,9 +1,11 @@
 package com.autoadda.apis.quote.service;
 
 import com.autoadda.apis.quote.entity.Banner;
+import com.autoadda.apis.quote.entity.MediaFile;
 import com.autoadda.apis.quote.exception.BannerNotFoundException;
 import com.autoadda.apis.quote.mapper.BannerMapper;
 import com.autoadda.apis.quote.repository.BannerRepository;
+import com.autoadda.apis.quote.repository.BannerRequestRepository;
 import com.autoadda.apis.quote.request.BannerCreateRequest;
 import com.autoadda.apis.quote.request.BannerUpdateRequest;
 import com.autoadda.apis.quote.response.BannerResponse;
@@ -25,6 +27,7 @@ import java.util.stream.Stream;
 public class BannerServiceImpl implements BannerService {
 
     private final BannerRepository bannerRepository;
+    private final BannerRequestRepository bannerRequestRepository;
     private final BannerMapper bannerMapper;
     private final BannerAnalyticsService bannerAnalyticsService;
     private final MediaFileService mediafileService;
@@ -99,14 +102,26 @@ public class BannerServiceImpl implements BannerService {
             return false;
         }
         bannerRepository.findById(id).ifPresent(banner -> {
-            banner.setStatus(BannerStatus.ARCHIVED);
-            banner.setUpdatedAt(LocalDateTime.now());
-            boolean b = mediafileService.deleteFile(banner.getBannerImage().getId());
-            log.info("banner image deleted: {}",b);
+            MediaFile image = banner.getBannerImage();
             bannerRepository.delete(banner);
-            log.info("deleted (archived) banner: {}", id);
+            bannerRepository.flush();
+            log.info("Deleted banner: {}", id);
+            if (image != null) {
+                deleteImageIfUnused(image.getId());
+            }
         });
         return true;
+    }
+
+    // An approved banner shares its image with the banner request it was created from
+    private void deleteImageIfUnused(Long imageId) {
+        if (bannerRequestRepository.existsByProposedImage_Id(imageId)
+                || bannerRepository.existsByBannerImage_Id(imageId)) {
+            log.info("Keeping media file {}: still referenced by a banner request or another banner", imageId);
+            return;
+        }
+        boolean deleted = mediafileService.deleteFile(imageId);
+        log.info("Banner image {} deleted: {}", imageId, deleted);
     }
 
     @Override

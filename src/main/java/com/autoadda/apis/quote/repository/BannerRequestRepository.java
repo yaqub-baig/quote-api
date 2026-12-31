@@ -17,6 +17,8 @@ public interface BannerRequestRepository extends JpaRepository<BannerRequest, St
     @Query("SELECT r.requestCode FROM BannerRequest r WHERE r.requestCode LIKE :prefix% ORDER BY r.requestCode DESC")
     List<String> findLatestCodesByPrefix(@Param("prefix") String codePrefix);
 
+    boolean existsByProposedImage_Id(Long mediaFileId);
+
     List<BannerRequest> findByVendorId(Integer vendorId);
 
     List<BannerRequest> findByStatus(String status);

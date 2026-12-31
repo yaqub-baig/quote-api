@@ -94,8 +94,10 @@ public class MediaFileServiceImpl implements MediaFileService {
         MediaFile mediaFile = mediaFileOpt.get();
         try {
             Path filePath = Paths.get(uploadDir).resolve(mediaFile.getFilePath()).normalize();
-            Files.deleteIfExists(filePath);
+            // Flush first so a foreign key violation surfaces before the file is removed from disk
             mediaFileRepository.delete(mediaFile);
+            mediaFileRepository.flush();
+            Files.deleteIfExists(filePath);
             log.info("Deleted file: {}", mediaFile.getFilePath());
             return true;
         } catch (IOException ex) {
